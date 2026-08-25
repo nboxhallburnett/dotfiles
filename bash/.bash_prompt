@@ -14,22 +14,34 @@ function colour {
 	echo "\033[$3;38;5;$1;48;5;$2m"
 }
 
+# params: foreground, bold - transparent/default background
+function colour_transparent {
+	echo "\033[$2;38;5;$1;49m"
+}
+
 # Display prompt that matches tmux style if currently in tmux
 if [ -n "$TMUX" ]; then
 	ISGIT=`git rev-parse --is-inside-work-tree 2>/dev/null`
-	PS1="$(colour 233 253 1) \h $(colour 253 247 0)$(colour 233 247 1) $(eval "echo \${MYPS}") $NC" # White  Light grey  Dark grey  clear
+	PROMPT_LINE1="$(colour 233 120 1) \h $(colour 120 71 0)$(colour 233 71 1) $(eval "echo \${MYPS}") $NC" # Light green  Medium green  Dark green  clear
 
 	# Only add git branch if we're in a git dir. Yes I know __git_ps1 does this check, but we also need to know this to set the correct background colour for the  before it
 	if [ $ISGIT ]; then
-		PS1=$PS1"\$(__git_ps1 '$(colour 247 243 0)$(colour 233 243 1)  %s $(colour 243 0 0)$(colour 0 243 1)$NC' )\n> "
+		PROMPT_LINE1=$PROMPT_LINE1"\$(__git_ps1 '$(colour 71 65 0)$(colour 233 65 1)  %s $(colour_transparent 65 0)$NC' )"
 	else
-		PS1=$PS1"$(colour 247 0 0)$NC\n> "
+		PROMPT_LINE1=$PROMPT_LINE1"$(colour_transparent 71 0)$NC"
 	fi
 else
-	PS1="$GREEN\h$NC: $YELLOW$(eval "echo \${MYPS}")$NC\$(__git_ps1)\n> "
+	PROMPT_LINE1="$GREEN\h$NC: $YELLOW$(eval "echo \${MYPS}")$NC\$(__git_ps1)"
 fi
-PS0="$(tput setaf 243)@ \t:$NC\n"
-PS1='$(printf "%$((COLUMNS-1))s\r")'$PS1
+PS1=$PROMPT_LINE1'\n> '
+
+# Jump up to the end of the previous (prompt) line, print the time the command started there just after
+# its existing content, then jump back down so the command's own output is unaffected.
+PROMPT_LINE1_PLAIN=$(printf '%s' "${PROMPT_LINE1@P}" | sed -E 's/\x1b\[[0-9;]*[a-zA-Z]//g')
+PS0="$(tput sc)$(tput cuu 2)$(tput hpa ${#PROMPT_LINE1_PLAIN})$(tput setaf 243) @ \t$NC$(tput rc)"
+# Clear the current line before drawing the prompt, using an actual erase-line escape rather than
+# printing COLUMNS worth of space characters.
+PS1='\r'"$(tput el)"$PS1
 PS2='» '
 
 precmd() {

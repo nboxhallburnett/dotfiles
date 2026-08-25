@@ -42,8 +42,6 @@ NC='\e[0m' # No Colour
 export PATH=/opt/homebrew/bin:$PATH
 
 export PATH=$PATH:$HOME/.vimpkg/bin
-export PATH=$PATH:$HOME/Library/Android-SDK-macOSX/tools
-export PATH=$PATH:$HOME/Library/Android-SDK-macOSX/platform-tools
 export PATH=$PATH:$HOME/bin
 
 export FIGNORE=.csproj:.meta
@@ -71,10 +69,8 @@ shopt -s expand_aliases
 #              IMPORTS              #
 #   -----------------------------   #
 
-# Source all items from brews bash_completion.d dir
-for s in /opt/homebrew/etc/bash_completion.d/*;
-	do source $s;
-done
+# Bash completion from homebrew
+[[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]] && . "/opt/homebrew/etc/profile.d/bash_completion.sh"
 
 # bashrc
 if [ -f ~/.bash_prompt ]; then
