@@ -39,20 +39,30 @@ NC='\e[0m' # No Colour
 #              EXPORTS              #
 #   -----------------------------   #
 
-export PATH=/opt/homebrew/bin:$PATH
+if [ -d /opt/homebrew/bin ]; then
+	export PATH="/opt/homebrew/bin:$PATH"
+fi
 
 export PATH=$PATH:$HOME/.vimpkg/bin
 export PATH=$PATH:$HOME/bin
 
 export FIGNORE=.csproj:.meta
 
-export CLICOLOR=1
-export LSCOLORS=ExFxBxDxCxegedabagacad
-export LS_COLORS=ExFxBxDxCxegedabagacad
-export BLOCKSIZE=1k
+# Detect macOS vs Linux so BSD and BusyBox options match the host
+IS_DARWIN=false
+[[ "$OSTYPE" == darwin* ]] && IS_DARWIN=true
+
+if $IS_DARWIN; then
+	export CLICOLOR=1
+	export LSCOLORS=ExFxBxDxCxegedabagacad
+	export BLOCKSIZE=1k
+fi
 
 # Erase duplicate entries from history
 export HISTCONTROL=erasedups
+
+# Skip interactive setup in non-interactive shells such as scp
+[[ $- != *i* ]] && return
 
 #   ------------------------------   #
 #              SETTINGS              #
@@ -69,8 +79,19 @@ shopt -s expand_aliases
 #              IMPORTS              #
 #   -----------------------------   #
 
-# Bash completion from homebrew
-[[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]] && . "/opt/homebrew/etc/profile.d/bash_completion.sh"
+# Bash completion (Homebrew on macOS, system packages on Alpine/Linux)
+if [[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]]; then
+	. "/opt/homebrew/etc/profile.d/bash_completion.sh"
+elif [[ -r "/etc/profile.d/bash_completion.sh" ]]; then
+	. "/etc/profile.d/bash_completion.sh"
+elif [[ -r "/usr/share/bash-completion/bash_completion" ]]; then
+	. "/usr/share/bash-completion/bash_completion"
+fi
+
+# Source git-prompt.sh explicitly on HAOS where bash completion does not load it
+if ! declare -F __git_ps1 >/dev/null && [[ -r "/usr/share/git-core/git-prompt.sh" ]]; then
+	source "/usr/share/git-core/git-prompt.sh"
+fi
 
 # bashrc
 if [ -f ~/.bash_prompt ]; then
@@ -95,3 +116,7 @@ fi
 # asdf setup
 [ -f $HOME/.asdf/asdf.sh ] && source $HOME/.asdf/asdf.sh
 [ -f $HOME/.asdf/completions/asdf.bash ] && source $HOME/.asdf/completions/asdf.bash
+
+# Added by OrbStack: command-line tools and integration
+# This won't be added again if you remove it.
+source ~/.orbstack/shell/init.bash 2>/dev/null || :

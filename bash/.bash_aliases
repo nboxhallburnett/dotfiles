@@ -2,7 +2,13 @@
 #      COMMONLY USED FUNCTIONS      #
 #   -----------------------------   #
 
-alias edf="code ~/Git/dotfiles/"
+# Detect macOS vs Linux so BSD and BusyBox command flags match the host
+IS_DARWIN=false
+[[ "$OSTYPE" == darwin* ]] && IS_DARWIN=true
+
+if $IS_DARWIN; then
+	alias edf="code ~/Git/dotfiles/"
+fi
 alias evi="vi ~/.vimrc"
 
 # Shortcut for running curl with JSON headers
@@ -11,7 +17,11 @@ alias curl-json="curl -H \"Accept: application/json\" -H \"Content-Type: applica
 # Print out public ssh key
 alias public-key="cat ~/.ssh/id_*.pub"
 
-alias sizeof="stat -f%z"
+if $IS_DARWIN; then
+	alias sizeof="stat -f%z"
+else
+	alias sizeof="stat -c%s"
+fi
 
 alias symlink="ln -s"
 
@@ -56,20 +66,35 @@ alias git-trim-branches="git branch --merged master | grep -v -e 'master' -e '\*
 alias git-trim-remote-branches="git branch -r --merged | grep -v master | grep origin | sed 's/origin\///' | xargs -n 1 git push --delete origin"
 alias gtb="git-trim-branches"
 
-# Fix for "fatal: loose object {obj} (stored in ...) is corrupt" error
-alias git-fix-corrupt-loose-object="find .git/objects/ -empty -delete"
-
 #   -----------------------------   #
 #       MAKE TERMINAL BETTER        #
 #   -----------------------------   #
 
-alias ls='ls -GFh'                          # Preferred 'ls' implementation
-alias cp='cp -iv'                           # Preferred 'cp' implementation
-alias mv='mv -iv'                           # Preferred 'mv' implementation
-alias mkdir='mkdir -pv'                     # Preferred 'mkdir' implementation
-alias less='less -FSRc --tabs=4'            # Preferred 'less' implementation
+if $IS_DARWIN; then
+	alias ls='ls -GFh'                          # Preferred 'ls' implementation
+	alias ll="ls -FGlAhp"                       # Shortcut for detailed 'ls' command
+else
+	alias ls='ls -Fh --color=auto'              # Preferred 'ls' implementation
+	alias ll="ls -FlAhp --color=auto"           # Shortcut for detailed 'ls' command
+fi
+
+# BusyBox cp/mv/mkdir reject -v unless GNU coreutils or macOS BSD tools are present
+if $IS_DARWIN || cp --version >/dev/null 2>&1; then
+	alias cp='cp -iv'                           # Preferred 'cp' implementation
+	alias mv='mv -iv'                           # Preferred 'mv' implementation
+	alias mkdir='mkdir -pv'                     # Preferred 'mkdir' implementation
+else
+	alias cp='cp -i'                            # Preferred 'cp' implementation
+	alias mv='mv -i'                            # Preferred 'mv' implementation
+	alias mkdir='mkdir -p'                      # Preferred 'mkdir' implementation
+fi
+
+# Full less supports --version and --tabs=4 while BusyBox less does not
+if less --version >/dev/null 2>&1; then
+	alias less='less -FSRc --tabs=4'            # Preferred 'less' implementation
+fi
+
 alias rm='/bin/rm -i'                       # Preferred 'rm' implementation
-alias ll="ls -FGlAhp"                       # Shortcut for detailed 'ls' command
 alias count="wc -l"                         # | count a command to return the line count of the output
 cd() { builtin cd "$@" ; ll ; }             # Always list directory contents upon 'cd'
 alias ~="cd ~"                              # Go to home dir
@@ -78,31 +103,15 @@ alias ...='cd ../../'                       # Go back 2 directory levels
 alias ....='cd ../../../'                   # Go back 3 directory levels
 alias c='clear'                             # Clear terminal display
 mcd () { mkdir -p "$1" && cd "$1" ; }       # Makes new Dir and jumps inside
-ql () { qlmanage -p "$*" >& /dev/null ; }   # Opens any file in MacOS Quicklook Preview
 
 alias tree="tree -L 2 -C -I '.git|node_modules'"
-
-#   ---------------------------   #
-#       PROCESS MANAGEMENT        #
-#   ---------------------------   #
-
-findPid () { lsof -t -c "$@" ; }                                   # Find the pid of a specified process
-freePort () { lsof -ti :"$@" | xargs kill -9 ; }                   # Kills the process that is using a specific port
-killX () { sudo kill -9 `ps -A | grep -m1 $1 | awk '{print $1}'` } # Kill a process from its name
-
-#   ---------------------------   #
-#            NETWORKING           #
-#   ---------------------------   #
-
-alias net-cons='lsof -i'                                                    # Show all open TCP/IP sockets
-alias flush-dns='dscacheutil -flushcache; sudo killall -HUP mDNSResponder'  # Flush out the DNS Cache
-alias l-sock='sudo /usr/sbin/lsof -i -P'                                    # Display open sockets
-alias open-ports='sudo lsof -i | grep LISTEN'                               # All listening connections
 
 #   ---------------------------------------   #
 #      SYSTEMS OPERATIONS & INFORMATION       #
 #   ---------------------------------------   #
 
-alias cleanup-ds="find . -type f -name '*.DS_Store' -ls -delete"              # Recursively delete .DS_Store files
-alias finder-show-hidden='defaults write com.apple.finder ShowAllFiles TRUE'  # Show hidden files in Finder
-alias finder-hide-hidden='defaults write com.apple.finder ShowAllFiles FALSE' # Hide hidden files in Finder
+if $IS_DARWIN; then
+	alias cleanup-ds="find . -type f -name '*.DS_Store' -ls -delete"              # Recursively delete .DS_Store files
+	alias finder-show-hidden='defaults write com.apple.finder ShowAllFiles TRUE'  # Show hidden files in Finder
+	alias finder-hide-hidden='defaults write com.apple.finder ShowAllFiles FALSE' # Hide hidden files in Finder
+fi

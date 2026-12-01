@@ -19,13 +19,16 @@ function colour_transparent {
 	echo "\033[$2;38;5;$1;49m"
 }
 
+# Provide a no-op fallback if git-prompt.sh is unavailable
+declare -F __git_ps1 >/dev/null || __git_ps1() { :; }
+
 # Display prompt that matches tmux style if currently in tmux
 if [ -n "$TMUX" ]; then
-	ISGIT=`git rev-parse --is-inside-work-tree 2>/dev/null`
+	ISGIT=$(git rev-parse --is-inside-work-tree 2>/dev/null)
 	PROMPT_LINE1="$(colour 233 120 1) \h $(colour 120 71 0)$(colour 233 71 1) $(eval "echo \${MYPS}") $NC" # Light green  Medium green  Dark green  clear
 
 	# Only add git branch if we're in a git dir. Yes I know __git_ps1 does this check, but we also need to know this to set the correct background colour for the  before it
-	if [ $ISGIT ]; then
+	if [ -n "$ISGIT" ]; then
 		PROMPT_LINE1=$PROMPT_LINE1"\$(__git_ps1 '$(colour 71 65 0)$(colour 233 65 1)  %s $(colour_transparent 65 0)$NC' )"
 	else
 		PROMPT_LINE1=$PROMPT_LINE1"$(colour_transparent 71 0)$NC"
@@ -37,16 +40,20 @@ PS1=$PROMPT_LINE1'\n> '
 
 # Jump up to the end of the previous (prompt) line, print the time the command started there just after
 # its existing content, then jump back down so the command's own output is unaffected.
-PROMPT_LINE1_PLAIN=$(printf '%s' "${PROMPT_LINE1@P}" | sed -E 's/\x1b\[[0-9;]*[a-zA-Z]//g')
-PS0="$(tput sc)$(tput cuu 2)$(tput hpa ${#PROMPT_LINE1_PLAIN})$(tput setaf 243) @ \t$NC$(tput rc)"
+PROMPT_LINE1_PLAIN=$(printf '%s' "${PROMPT_LINE1@P}" | sed -E $'s/\x1b\\[[0-9;]*[a-zA-Z]//g')
+PS0="\e7\e[2A\e[$((${#PROMPT_LINE1_PLAIN} + 1))G\e[38;5;243m @ \t$NC\e8"
 # Clear the current line before drawing the prompt, using an actual erase-line escape rather than
 # printing COLUMNS worth of space characters.
-PS1='\r'"$(tput el)"$PS1
+PS1='\r\e[K'$PS1
 PS2='» '
 
 precmd() {
-	local st=$(HISTTIMEFORMAT='%s ' history 1 | awk '{print $2}');
-	if [[ -z "$STARTTIME" || (-n "$STARTTIME" && "$STARTTIME" -ne "$st") ]]; then
+	local st=$(HISTTIMEFORMAT='%s ' history 1 | awk '{print $2}')
+	if [[ -z "$st" || ! "$st" =~ ^[0-9]+$ ]]; then
+		ENDTIME=0
+		return
+	fi
+	if [[ -z "$STARTTIME" || "$STARTTIME" -ne "$st" ]]; then
 		ENDTIME=$EPOCHSECONDS
 		STARTTIME=$st
 	else
@@ -56,25 +63,15 @@ precmd() {
 
 function prompt_command {
 	local EXIT="$?"
-	precmd;
-	if ((ENDTIME - STARTTIME >= 0)); then
+	precmd
+	if ((ENDTIME > 0 && ENDTIME - STARTTIME >= 0)); then
 		# Make the error code red if non-0
 		if [ $EXIT != 0 ]; then
-			local EXIT="$RED$EXIT$(tput setaf 243)";
+			local EXIT="$RED$EXIT\e[38;5;243m"
 		fi
-		echo -e "\n$(tput setaf 243)Completed `date +%T` ($((ENDTIME - STARTTIME))s) | exit code $EXIT$NC";
+		echo -e "\n\e[38;5;243mCompleted $(date +%T) ($((ENDTIME - STARTTIME))s) | exit code $EXIT$NC"
 	fi
 
-	# create a $fill of all screen width minus the time string and a space:
-	let fillsize=${COLUMNS}-25
-	fill=""
-	while [ "$fillsize" -gt "0" ]
-	do
-		fill="─${fill}" # fill with underscores to work on
-		let fillsize=${fillsize}-1
-	done
-
 	. ~/.bash_prompt
-
 }
 PROMPT_COMMAND=prompt_command
